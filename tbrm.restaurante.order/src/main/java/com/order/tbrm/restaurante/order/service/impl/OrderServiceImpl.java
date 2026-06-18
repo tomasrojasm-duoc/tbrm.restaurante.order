@@ -56,135 +56,282 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public List<OrderResponseDto> findAll() {
-        return repository.findAll().stream().map(this::toDto).toList();
+        log.info("Buscando todos los pedidos");
+
+        List<OrderResponseDto> orders = repository.findAll()
+                .stream()
+                .map(this::toDto)
+                .toList();
+
+        log.info("Pedidos encontrados correctamente. totalPedidos={}", orders.size());
+
+        return orders;
     }
 
     @Override
     public OrderResponseDto findById(Long id) {
-        return repository.findById(id).map(this::toDto).orElse(null);
+        log.info("Buscando pedido por id={}", id);
+
+        OrderResponseDto response = repository.findById(id)
+                .map(this::toDto)
+                .orElse(null);
+
+        if (response == null) {
+            log.warn("Pedido no encontrado. orderId={}", id);
+            return null;
+        }
+
+        log.info("Pedido encontrado correctamente. orderId={}, status={}, total={}",
+                response.getId(),
+                response.getStatus(),
+                response.getTotal());
+
+        return response;
     }
 
     @Override
     public List<OrderResponseDto> findByDinerId(Long dinerId) {
+        log.info("Buscando pedidos por dinerId={}", dinerId);
+
         if (dinerClient.findById(dinerId) == null) {
-            log.warn("Diner not found with id {}", dinerId);
+            log.warn("No se encontraron pedidos porque el diner no existe. dinerId={}", dinerId);
             return null;
         }
 
-        return repository.findByDinerId(dinerId).stream().map(this::toDto).toList();
+        List<OrderResponseDto> orders = repository.findByDinerId(dinerId)
+                .stream()
+                .map(this::toDto)
+                .toList();
+
+        log.info("Pedidos encontrados para dinerId={}. totalPedidos={}", dinerId, orders.size());
+
+        return orders;
     }
 
     @Override
     public List<OrderResponseDto> findByTableId(Long tableId) {
+        log.info("Buscando pedidos por tableId={}", tableId);
+
         if (tableClient.findById(tableId) == null) {
-            log.warn("Table not found with id {}", tableId);
+            log.warn("No se encontraron pedidos porque la mesa no existe. tableId={}", tableId);
             return null;
         }
 
-        return repository.findByTableId(tableId).stream().map(this::toDto).toList();
+        List<OrderResponseDto> orders = repository.findByTableId(tableId)
+                .stream()
+                .map(this::toDto)
+                .toList();
+
+        log.info("Pedidos encontrados para tableId={}. totalPedidos={}", tableId, orders.size());
+
+        return orders;
     }
 
     @Override
     public List<OrderResponseDto> findByWaiterId(Long waiterId) {
+        log.info("Buscando pedidos por waiterId={}", waiterId);
+
         if (waiterClient.findById(waiterId) == null) {
-            log.warn("Waiter not found with id {}", waiterId);
+            log.warn("No se encontraron pedidos porque el waiter no existe. waiterId={}", waiterId);
             return null;
         }
 
-        return repository.findByWaiterId(waiterId).stream().map(this::toDto).toList();
+        List<OrderResponseDto> orders = repository.findByWaiterId(waiterId)
+                .stream()
+                .map(this::toDto)
+                .toList();
+
+        log.info("Pedidos encontrados para waiterId={}. totalPedidos={}", waiterId, orders.size());
+
+        return orders;
     }
 
     @Override
     public List<OrderResponseDto> findByStatus(String status) {
-        return repository.findByStatus(status).stream().map(this::toDto).toList();
+        log.info("Buscando pedidos por status={}", status);
+
+        List<OrderResponseDto> orders = repository.findByStatus(status)
+                .stream()
+                .map(this::toDto)
+                .toList();
+
+        log.info("Pedidos encontrados para status={}. totalPedidos={}", status, orders.size());
+
+        return orders;
     }
 
     @Override
     public List<OrderResponseDto> findByDate(String date) {
-        return repository.findByDate(date).stream().map(this::toDto).toList();
+        log.info("Buscando pedidos por date={}", date);
+
+        List<OrderResponseDto> orders = repository.findByDate(date)
+                .stream()
+                .map(this::toDto)
+                .toList();
+
+        log.info("Pedidos encontrados para date={}. totalPedidos={}", date, orders.size());
+
+        return orders;
     }
 
     @Override
     public OrderResponseDto create(OrderRequestDto dto) {
-        if (dinerClient.findById(dto.getDinerId()) == null) {
-            log.warn("Diner not found with id {}", dto.getDinerId());
-            return null;
-        }
+        log.info("Iniciando creación de pedido. dinerId={}, tableId={}, waiterId={}",
+                dto.getDinerId(),
+                dto.getTableId(),
+                dto.getWaiterId());
 
-        if (tableClient.findById(dto.getTableId()) == null) {
-            log.warn("Table not found with id {}", dto.getTableId());
-            return null;
-        }
+        try {
+            log.info("Validando existencia de diner en diner-service. dinerId={}", dto.getDinerId());
 
-        if (waiterClient.findById(dto.getWaiterId()) == null) {
-            log.warn("Waiter not found with id {}", dto.getWaiterId());
-            return null;
-        }
-
-        Order order = new Order();
-        order.setId(dto.getId());
-        order.setDinerId(dto.getDinerId());
-        order.setTableId(dto.getTableId());
-        order.setWaiterId(dto.getWaiterId());
-        order.setDate(dto.getDate());
-        order.setStatus(dto.getStatus() == null ? "CREATED" : dto.getStatus());
-
-        List<OrderDetail> details = new ArrayList<>();
-        Integer total = 0;
-
-        for (OrderDetailRequestDto detailDto : dto.getDetails()) {
-            MenuItemResponseDto menuItem = menuClient.findById(detailDto.getMenuItemId());
-
-            if (menuItem == null) {
-                log.warn("Menu item not found with id {}", detailDto.getMenuItemId());
+            if (dinerClient.findById(dto.getDinerId()) == null) {
+                log.warn("No se pudo crear el pedido. Diner no encontrado. dinerId={}", dto.getDinerId());
                 return null;
             }
 
-            if (!"AVAILABLE".equalsIgnoreCase(menuItem.getStatus())) {
-                log.warn("Menu item not available with id {}", detailDto.getMenuItemId());
+            log.info("Diner validado correctamente. dinerId={}", dto.getDinerId());
+
+            log.info("Validando existencia de mesa en table-service. tableId={}", dto.getTableId());
+
+            if (tableClient.findById(dto.getTableId()) == null) {
+                log.warn("No se pudo crear el pedido. Mesa no encontrada. tableId={}", dto.getTableId());
                 return null;
             }
 
-            Integer unitPrice = menuItem.getPrice();
-            Integer subtotal = unitPrice * detailDto.getQuantity();
+            log.info("Mesa validada correctamente. tableId={}", dto.getTableId());
 
-            OrderDetail detail = new OrderDetail();
-            detail.setMenuItemId(detailDto.getMenuItemId());
-            detail.setQuantity(detailDto.getQuantity());
-            detail.setUnitPrice(unitPrice);
-            detail.setSubtotal(subtotal);
-            detail.setOrder(order);
+            log.info("Validando existencia de waiter en waiter-service. waiterId={}", dto.getWaiterId());
 
-            details.add(detail);
-            total += subtotal;
+            if (waiterClient.findById(dto.getWaiterId()) == null) {
+                log.warn("No se pudo crear el pedido. Waiter no encontrado. waiterId={}", dto.getWaiterId());
+                return null;
+            }
+
+            log.info("Waiter validado correctamente. waiterId={}", dto.getWaiterId());
+
+            Order order = new Order();
+            order.setId(dto.getId());
+            order.setDinerId(dto.getDinerId());
+            order.setTableId(dto.getTableId());
+            order.setWaiterId(dto.getWaiterId());
+            order.setDate(dto.getDate());
+            order.setStatus(dto.getStatus() == null ? "CREATED" : dto.getStatus());
+
+            log.info("Entidad Order construida. dinerId={}, tableId={}, waiterId={}, status={}",
+                    order.getDinerId(),
+                    order.getTableId(),
+                    order.getWaiterId(),
+                    order.getStatus());
+
+            List<OrderDetail> details = new ArrayList<>();
+            Integer total = 0;
+
+            log.info("Procesando detalles del pedido. cantidadDetalles={}", dto.getDetails().size());
+
+            for (OrderDetailRequestDto detailDto : dto.getDetails()) {
+                log.info("Consultando producto en menu-service. menuItemId={}, quantity={}",
+                        detailDto.getMenuItemId(),
+                        detailDto.getQuantity());
+
+                MenuItemResponseDto menuItem = menuClient.findById(detailDto.getMenuItemId());
+
+                if (menuItem == null) {
+                    log.warn("No se pudo crear el pedido. Producto de menú no encontrado. menuItemId={}",
+                            detailDto.getMenuItemId());
+                    return null;
+                }
+
+                if (!"AVAILABLE".equalsIgnoreCase(menuItem.getStatus())) {
+                    log.warn("No se pudo crear el pedido. Producto no disponible. menuItemId={}, status={}",
+                            detailDto.getMenuItemId(),
+                            menuItem.getStatus());
+                    return null;
+                }
+
+                Integer unitPrice = menuItem.getPrice();
+                Integer subtotal = unitPrice * detailDto.getQuantity();
+
+                log.info("Detalle calculado. menuItemId={}, unitPrice={}, quantity={}, subtotal={}",
+                        detailDto.getMenuItemId(),
+                        unitPrice,
+                        detailDto.getQuantity(),
+                        subtotal);
+
+                OrderDetail detail = new OrderDetail();
+                detail.setMenuItemId(detailDto.getMenuItemId());
+                detail.setQuantity(detailDto.getQuantity());
+                detail.setUnitPrice(unitPrice);
+                detail.setSubtotal(subtotal);
+                detail.setOrder(order);
+
+                details.add(detail);
+                total += subtotal;
+            }
+
+            order.setDetails(details);
+            order.setTotal(total);
+
+            log.info("Total calculado para el pedido. total={}", total);
+
+            Order savedOrder = repository.save(order);
+
+            log.info("Pedido guardado correctamente. orderId={}, total={}, status={}",
+                    savedOrder.getId(),
+                    savedOrder.getTotal(),
+                    savedOrder.getStatus());
+
+            return toDto(savedOrder);
+
+        } catch (Exception ex) {
+            log.error("Error inesperado al crear pedido. dinerId={}, tableId={}, waiterId={}. Motivo={}",
+                    dto.getDinerId(),
+                    dto.getTableId(),
+                    dto.getWaiterId(),
+                    ex.getMessage(),
+                    ex);
+
+            throw ex;
         }
-
-        order.setDetails(details);
-        order.setTotal(total);
-
-        return toDto(repository.save(order));
     }
 
     @Override
     public OrderResponseDto updateStatus(Long id, String status) {
+        log.info("Actualizando estado del pedido. orderId={}, nuevoStatus={}", id, status);
+
         Order order = repository.findById(id).orElse(null);
 
         if (order == null) {
+            log.warn("No se pudo actualizar el estado. Pedido no encontrado. orderId={}", id);
             return null;
         }
 
+        String previousStatus = order.getStatus();
+
         order.setStatus(status);
 
-        return toDto(repository.save(order));
+        Order savedOrder = repository.save(order);
+
+        log.info("Estado de pedido actualizado correctamente. orderId={}, estadoAnterior={}, nuevoEstado={}",
+                savedOrder.getId(),
+                previousStatus,
+                savedOrder.getStatus());
+
+        return toDto(savedOrder);
     }
 
     @Override
     public boolean delete(Long id) {
+        log.info("Intentando eliminar pedido. orderId={}", id);
+
         if (findById(id) == null) {
+            log.warn("No se pudo eliminar el pedido. Pedido no encontrado. orderId={}", id);
             return false;
         }
 
         repository.deleteById(id);
+
+        log.info("Pedido eliminado correctamente. orderId={}", id);
+
         return true;
     }
 }
